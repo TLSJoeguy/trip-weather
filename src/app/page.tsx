@@ -185,13 +185,14 @@ function SavedTrips({ current, onLoad, user, setUser }: {
 export default function Home() {
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
-  const [departure, setDeparture] = useState(() => localDateTimeValue());
+  const [departure, setDeparture] = useState("");
   const [result, setResult] = useState<CompareResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
+    setDeparture(localDateTimeValue());
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
     void supabase.auth.getUser().then(({ data }) => setUser(data.user));

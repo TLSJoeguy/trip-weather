@@ -15,7 +15,7 @@ Wayweather compares up to three Google driving routes and places hourly Open-Met
 
 ## 1. Local setup
 
-Install Node.js 20 or newer and pnpm, then from this directory:
+Install Node.js 20.9 or newer and pnpm, then from this directory:
 
 ```bash
 pnpm install
