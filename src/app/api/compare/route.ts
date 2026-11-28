@@ -151,7 +151,15 @@ async function consumeRateLimit(request: NextRequest) {
   const subjectHash = createHmac("sha256", secret).update(forwarded).digest("hex");
   const supabase = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data, error } = await supabase.rpc("consume_trip_compare_quota", { subject_hash: subjectHash, request_limit: 12 });
-  if (error) throw new Error("Trip request limit is not configured. Apply the Supabase database setup from README.md.");
+  if (error) {
+    console.error("Supabase trip quota RPC failed", {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+    throw new Error("Trip request limit is not configured. Apply the Supabase database setup from README.md.");
+  }
   return data === true;
 }
 
