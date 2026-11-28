@@ -103,13 +103,15 @@ function formatLocalHour(epochSeconds: number, timeZone: string | undefined, off
 
 function matchedForecast(location: ForecastLocation | undefined, expectedEpoch: number): Forecast {
   const hourly = location?.hourly;
+  const timezone = location?.timezone ?? null;
+  const offsetSeconds = location?.utc_offset_seconds ?? 0;
   if (!hourly?.time?.length) {
-    return { temperatureC: null, precipitationProbability: null, windKmh: null, weatherCode: null, description: "Forecast unavailable", matchedTime: null, timezone: location?.timezone ?? null, unavailable: true };
+    return { temperatureC: null, precipitationProbability: null, windKmh: null, weatherCode: null, description: "Forecast unavailable", matchedTime: null, timezone, unavailable: true };
   }
-  const localExpected = formatLocalHour(expectedEpoch, location.timezone, location.utc_offset_seconds ?? 0);
+  const localExpected = formatLocalHour(expectedEpoch, timezone ?? undefined, offsetSeconds);
   const index = hourly.time.findIndex((time) => time === localExpected);
   if (index < 0) {
-    return { temperatureC: null, precipitationProbability: null, windKmh: null, weatherCode: null, description: "Forecast unavailable for this arrival time", matchedTime: null, timezone: location.timezone ?? null, unavailable: true };
+    return { temperatureC: null, precipitationProbability: null, windKmh: null, weatherCode: null, description: "Forecast unavailable for this arrival time", matchedTime: null, timezone, unavailable: true };
   }
   const weatherCode = hourly.weather_code?.[index] ?? null;
   return {
@@ -119,7 +121,7 @@ function matchedForecast(location: ForecastLocation | undefined, expectedEpoch: 
     weatherCode,
     description: describeWeather(weatherCode),
     matchedTime: hourly.time[index],
-    timezone: location.timezone ?? null,
+    timezone,
   };
 }
 
