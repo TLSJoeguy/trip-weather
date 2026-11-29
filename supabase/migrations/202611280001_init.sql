@@ -45,6 +45,7 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+#variable_conflict use_variable
 declare
   next_count integer;
   this_minute timestamptz := date_trunc('minute', now());
