@@ -45,18 +45,20 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-#variable_conflict use_variable
+#variable_conflict use_column
 declare
+  p_subject_hash alias for $1;
+  p_request_limit alias for $2;
   next_count integer;
   this_minute timestamptz := date_trunc('minute', now());
 begin
   insert into public.trip_compare_quotas (subject_hash, window_started_at, request_count)
-  values (subject_hash, this_minute, 1)
+  values (p_subject_hash, this_minute, 1)
   on conflict (subject_hash, window_started_at)
   do update set request_count = public.trip_compare_quotas.request_count + 1
   returning request_count into next_count;
 
-  return next_count <= request_limit;
+  return next_count <= p_request_limit;
 end;
 $$;
 revoke all on function public.consume_trip_compare_quota(text, integer) from public, anon, authenticated;
