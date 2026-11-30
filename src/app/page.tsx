@@ -11,6 +11,12 @@ function localDateTimeValue(date = new Date()) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
+function minimumDepartureValue() {
+  const fiveDaysAgo = Date.now() - 5 * 24 * 60 * 60_000;
+  const firstSelectableMinute = Math.ceil(fiveDaysAgo / 60_000) * 60_000;
+  return localDateTimeValue(new Date(firstSelectableMinute));
+}
+
 function formatDuration(seconds: number) {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.round((seconds % 3600) / 60);
@@ -219,6 +225,7 @@ export default function Home() {
 
   const googleKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY;
   const mapsLink = result ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(result.origin)}&destination=${encodeURIComponent(result.destination)}&travelmode=driving` : "#";
+  const resultIsPast = result ? Date.parse(result.departureTime) < Date.now() : false;
 
   return <div className="site-shell">
     <header className="topbar">
@@ -244,10 +251,10 @@ export default function Home() {
           <div className="form-grid">
             <div className="field"><label htmlFor="origin">STARTING POINT</label><div className="input-wrap"><input id="origin" autoComplete="street-address" placeholder="City, address, or landmark" value={origin} onChange={(event) => setOrigin(event.target.value)} required maxLength={200}/></div></div>
             <div className="field"><label htmlFor="destination">DESTINATION</label><div className="input-wrap"><input id="destination" autoComplete="street-address" placeholder="Where are you headed?" value={destination} onChange={(event) => setDestination(event.target.value)} required maxLength={200}/></div></div>
-            <div className="field"><label htmlFor="departure">DEPARTURE</label><div className="input-wrap"><input id="departure" type="datetime-local" value={departure} onChange={(event) => setDeparture(event.target.value)} required/></div></div>
+            <div className="field"><label htmlFor="departure">DEPARTURE</label><div className="input-wrap"><input id="departure" type="datetime-local" min={minimumDepartureValue()} value={departure} onChange={(event) => setDeparture(event.target.value)} required/></div></div>
             <button className="primary-button" type="submit" disabled={busy}>{busy ? <><span className="spin"/>Finding routes</> : <>Compare routes <span className="button-arrow">↗</span></>}</button>
           </div>
-          <p className="form-note">We’ll find up to three driving routes and line up hourly forecasts at five points on each.</p>
+          <p className="form-note">Choose a departure up to five days in the past or 15 days ahead. We’ll compare up to three routes and match hourly weather at five points on each; past trip times use current traffic estimates.</p>
         </form>
         {error && <div className="error-box" role="alert">{error}</div>}
       </section>
@@ -262,7 +269,7 @@ export default function Home() {
             <div className="route-stat"><small>ARRIVE</small><strong>{formatArrival(new Date(Date.parse(result.departureTime) + route.durationSeconds * 1000).toISOString(), route.stops.at(-1)?.forecast.timezone)}</strong></div>
           <a className="route-link" href={mapsLink} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
         </article>)}</div>
-        <h3 className="weather-heading">Forecast as you go</h3>
+        <h3 className="weather-heading">{resultIsPast ? "Recent weather history as you go" : "Forecast as you go"}</h3>
         <div className="weather-grid">{result.routes.map((route, routeIndex) => <article className="weather-route" key={route.id}>
           <div className="weather-route-title"><strong style={{ color: ROUTE_COLORS[routeIndex % ROUTE_COLORS.length] }}>Route {routeIndex + 1}</strong><span>{Math.round(route.distanceMeters / 1000)} km · {formatDuration(route.durationSeconds)}</span></div>
           {route.stops.map((stop, stopIndex) => <div className="stop-row" key={`${route.id}-${stopIndex}`}>

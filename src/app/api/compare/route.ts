@@ -7,6 +7,10 @@ import type { Forecast, RouteWeatherStop } from "@/lib/trip-types";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+const MAX_PAST_DAYS = 5;
+const MAX_FUTURE_DAYS = 15;
+const DAY_MS = 24 * 60 * 60_000;
+
 type Point = { latitude: number; longitude: number };
 type GoogleRoute = {
   distanceMeters: number;
@@ -132,6 +136,7 @@ async function getForecasts(points: Point[], expectedEpochs: number[]): Promise<
   url.searchParams.set("longitude", points.map((point) => point.longitude.toFixed(4)).join(","));
   url.searchParams.set("hourly", "temperature_2m,precipitation_probability,wind_speed_10m,weather_code");
   url.searchParams.set("forecast_days", "16");
+  url.searchParams.set("past_days", String(MAX_PAST_DAYS));
   url.searchParams.set("timezone", "auto");
   url.searchParams.set("wind_speed_unit", "kmh");
   if (process.env.OPEN_METEO_API_KEY) url.searchParams.set("apikey", process.env.OPEN_METEO_API_KEY);
@@ -179,14 +184,16 @@ export async function POST(request: NextRequest) {
     if (!cleanOrigin || !cleanDestination || !Number.isFinite(departureEpoch)) {
       return NextResponse.json({ error: "Check the trip details and try again." }, { status: 400 });
     }
-    if (departureEpoch < Date.now() - 5 * 60_000) return NextResponse.json({ error: "Choose a departure time that is now or later." }, { status: 400 });
-    if (departureEpoch > Date.now() + 15 * 24 * 60 * 60_000) return NextResponse.json({ error: "Weather forecasts are available up to 15 days ahead." }, { status: 400 });
+    const now = Date.now();
+    if (departureEpoch < now - MAX_PAST_DAYS * DAY_MS) return NextResponse.json({ error: "Choose a departure time from the past five days or later." }, { status: 400 });
+    if (departureEpoch > now + MAX_FUTURE_DAYS * DAY_MS) return NextResponse.json({ error: "Weather forecasts are available up to 15 days ahead." }, { status: 400 });
     const quotaAllowed = await consumeRateLimit(request);
     if (quotaAllowed === null) return NextResponse.json({ error: "Trip comparisons need the server rate limit configured. Check the deployment environment." }, { status: 503 });
     if (!quotaAllowed) return NextResponse.json({ error: "This network has reached its trip comparison limit. Try again in a minute." }, { status: 429 });
     const key = process.env.GOOGLE_MAPS_SERVER_API_KEY;
     if (!key) return NextResponse.json({ error: "Google Routes is not configured yet. Add GOOGLE_MAPS_SERVER_API_KEY to the server environment." }, { status: 503 });
 
+    const pastDeparture = departureEpoch < Date.now();
     const mapsResponse = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
       method: "POST",
       headers: {
@@ -199,7 +206,7 @@ export async function POST(request: NextRequest) {
         destination: { address: cleanDestination },
         travelMode: "DRIVE",
         routingPreference: "TRAFFIC_AWARE_OPTIMAL",
-        departureTime: new Date(departureEpoch).toISOString(),
+        ...(!pastDeparture ? { departureTime: new Date(departureEpoch).toISOString() } : {}),
         computeAlternativeRoutes: true,
         polylineQuality: "HIGH_QUALITY",
         units: "IMPERIAL",
@@ -242,7 +249,15 @@ export async function POST(request: NextRequest) {
       };
     }));
     results.sort((a, b) => a.durationSeconds - b.durationSeconds);
-    const warnings = ["Route timing uses Google's departure-time estimate. Interim points and their arrival times are estimated across the route; weather is matched to the estimated arrival hour at five sampled points.", "Weather beyond the provider's forecast window or without a matching hourly value is shown as unavailable. Conditions can change; check current official advisories before traveling."];
+    const warnings = [
+      pastDeparture
+        ? "Google Routes cannot recreate historical driving times. For a past departure, this comparison uses a current traffic-aware route duration and estimates past arrival times from your selected departure time."
+        : "Route timing uses Google's departure-time estimate.",
+      "Interim points and their arrival times are estimated across the route; weather is matched to the estimated arrival hour at five sampled points.",
+      pastDeparture
+        ? "Recent past weather comes from Open-Meteo's archived forecast series. Times without a matching hourly value are shown as unavailable."
+        : "Weather beyond the provider's forecast window or without a matching hourly value is shown as unavailable. Forecasts can change; check current official advisories before traveling.",
+    ];
     return NextResponse.json({ origin: cleanOrigin, destination: cleanDestination, departureTime: new Date(departureEpoch).toISOString(), routes: results, warnings });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to compare this trip right now.";

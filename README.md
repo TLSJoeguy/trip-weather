@@ -90,7 +90,7 @@ When you know the Vercel production domain, add it to Google's browser-key refer
 
 ## 6. Verify and operate
 
-After configuring all services, try a short route with a departure within the next 15 days. Confirm the map loads, route alternatives appear in shortest-time order, arrival times are shown in each location's time zone, and forecasts display unknown when hourly data is unavailable. Try email sign-in, save a trip, then compare it again to retrieve fresh data.
+After configuring all services, try a short route with a departure within the next 15 days. Confirm the map loads, route alternatives appear in shortest-time order, arrival times are shown in each location's time zone, and forecasts display unknown when hourly data is unavailable. You can also compare a departure from up to five days ago. Open-Meteo's `past_days` option supplies recent archived forecast data; Google Routes does not recreate historical driving times, so past trips use a current traffic-aware duration to estimate the route's arrival times. Try email sign-in, save a trip, then compare it again to retrieve fresh data.
 
 Monitor Google Cloud API quotas/billing, Vercel function logs, and Supabase Auth/database usage. The API quota table grows by one row per active IP-minute and is retained for basic diagnostics; if the service becomes busy, add a scheduled cleanup for old rows. The current 12-per-minute per-IP limit is a starting safeguard, not a complete defense against automated abuse. Consider a managed bot challenge and stronger edge controls before broad public promotion.
 
